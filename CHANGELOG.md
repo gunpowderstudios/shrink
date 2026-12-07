@@ -1,5 +1,8 @@
 # CHANGELOG — SHRINK 3D
 
+## v2.411
+- The free Dwarf model now opens at a true 100/100, with no yellow "1 minor edge" note (Tim: a free giveaway should be green). The shipped STL was repaired: 1 non-manifold edge fixed and 156 zero-area triangles removed (369,084 to 368,928 triangles); size, shape and volume are unchanged. The health check itself is untouched, so other models are still judged honestly.
+
 ## v2.410
 - Flipped faces on their own no longer trigger the BATCH warning, the amber health score or the red box on big models (Tim: a 140 MB model with 499 flipped faces and 25 pieces "prints fine" but was flagged). With no open edges, up to 250 non-manifold edges and up to 250 flipped faces or 0.1% of the triangles (whichever is more) now count as minor, so the row ticks green. Open edges and real tangles still warn. Test W3.
 

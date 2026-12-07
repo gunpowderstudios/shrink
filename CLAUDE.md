@@ -4,7 +4,7 @@ Read this file before changing the repository.
 
 ## Current baseline
 
-- Current user-facing release: **v2.410** (v2.408 = Detail slider queue fixes by ChatGPT; see CHANGELOG.md; the multitool core dates from v2.57; see "3D Print multitool" below). The old Simple wizard and the Racer preset were deleted in v2.239; their notes are in `ARCHIVE.md`.
+- Current user-facing release: **v2.411** (v2.408 = Detail slider queue fixes by ChatGPT; see CHANGELOG.md; the multitool core dates from v2.57; see "3D Print multitool" below). The old Simple wizard and the Racer preset were deleted in v2.239; their notes are in `ARCHIVE.md`.
 - Default branch: **main**
 - The current core engine graph is still **v2.18**.
 - v2.19–v2.25 are deliberately layered mainly through Simple-mode workflow/UI files rather than retagging the whole engine graph.
@@ -143,6 +143,8 @@ The repair fallback in `modelToSolid()` (`repairWholeModelSolid`, used when a me
 (v2.333) Tiny-model pop-up: `fitHeightToModel()` records `tinyRawMm` (raw height < 30 mm); `wireTinyWarning()` puts a capture-phase click guard on `#v2ShrinkBtn`/`#v2MagicBtn` that shows `#v2TinyBox` once per model (skipped when `manualHeight`, `__shrinkBatchRunning` or `window.__shrinkTinyWarn === false`). Test ED42.
 
 (v2.334) FREE Model corner widget: `free-model.js` (loaded by `ui-mode.js`) builds `#v2FreeModel` (fixed bottom-right, only while `body.start-screen`), spins `free/dwarf-preview.bin` (decimated, format: uint32 nVerts, uint32 nTris, float32 xyz normalised to the box, uint16 indices; Z-up) with three from esm.sh, and on click fetches `free/FREE-BOD-Dwarf-Model.stl`, clicks the print `.mode-card` and calls `__shrinkApp.openFile`. If three cannot load the button stays without the picture. Checked in headless Chromium with three served locally; the click-to-open path with the real app was not (esm.sh is blocked in the sandbox).
+
+(v2.411, Tim) `free/FREE-BOD-Dwarf-Model.stl` was repaired with `repairMesh` (1 tangled edge fixed, 156 zero-area triangles removed; 369,084 -> 368,928 triangles, same box and volume), so the free model opens at 100/100 with no yellow "minor edge" note. The health score was NOT special-cased: if the file is ever replaced, run it through FIX IT or `repairMesh` first and check it opens green. `dwarf-preview.bin` is unchanged.
 
 (v2.335, reworked v2.336) `print-v2-ui.js` sets `preShrunk` when `#fileName` reads `FREE-BOD-Dwarf-Model.stl` (checked once at dashboard build and 150/1200 ms after each `shrink:model-opened`; the dashboard can be built by the first open, so an event-only flag missed it) and calls `markWorkflowReady()` so DOWNLOAD works without a SHRINK. It sets sets `body[data-v2-preshrunk]` (CSS greys `#v2ShrinkBtn`/`#v2MagicBtn`) and a capture-phase click guard swallows presses until `manualHeight` becomes true (`window.__shrinkSyncPre()` is called where it is set). Test ED43.
 
