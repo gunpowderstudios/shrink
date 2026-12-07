@@ -1,5 +1,8 @@
 # CHANGELOG — SHRINK 3D
 
+## v2.412
+- After the size or settings change, the toolbar button now just says "Re-Shrink" (it used to read "AUTO-SHRINK — settings changed" and spilled out of its box).
+
 ## v2.411
 - The free Dwarf model now opens at a true 100/100, with no yellow "1 minor edge" note (Tim: a free giveaway should be green). The shipped STL was repaired: 1 non-manifold edge fixed and 156 zero-area triangles removed (369,084 to 368,928 triangles); size, shape and volume are unchanged. The health check itself is untouched, so other models are still judged honestly.
 

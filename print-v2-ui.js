@@ -521,7 +521,7 @@
     const magic = $('v2MagicBtn'), dl = $('v2MagicDownload'), other = $('v2DownloadBtn');
     const working = !!magic?.dataset.busy;
     const ready = autoReady && !settingsDirty && !detailUpdating && !working;
-    if (magic && !working) magic.textContent = settingsDirty ? 'AUTO-SHRINK — settings changed' : 'AUTO-SHRINK';   /* v2.301: no "AGAIN" any more; the line under DOWNLOAD says when it is done */
+    if (magic && !working) magic.textContent = settingsDirty ? 'Re-Shrink' : 'AUTO-SHRINK';   /* v2.301: no "AGAIN" any more; the line under DOWNLOAD says when it is done */
     // v2.382: DOWNLOAD is always available while a model is loaded (and nothing is running): you may only want to edit and download, without SHRINK
     const canDownload = !!sourceModel() && !detailUpdating && !working;
     if (dl) { dl.disabled = !canDownload; dl.title = detailUpdating ? 'Waiting for the manual detail preview.' : canDownload ? 'Download the current model as it is now.' : 'Load a model first.'; }
