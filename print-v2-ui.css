@@ -814,7 +814,7 @@ body.app-mode-print.print-v2-active .v2-main-download > #v2DownloadGlb{display:n
 .v2-main-tabs button small{font-weight:500;opacity:.7;margin-left:4px}
 .v2-main-tabs button[aria-selected="true"]{background:#1d6bd8;border-color:#2f86ff;color:#fff}
 .v2-main-card[data-tab="edit"] .v2-main-actions>:not(.v2-edit-pane),.v2-main-card[data-tab="edit"] .v2-main-detail{display:none}
-.v2-main-card[data-tab="finish"] .v2-edit-pane{display:none}
+/* v2.409: the EDIT pane now lives inside the main card and is shown by the panel itself */
 .v2-edit-hint{margin:6px 0 10px;padding:8px 10px;border-radius:10px;background:rgba(255,154,47,.12);border:1px solid rgba(255,154,47,.4);color:#ffd28a;font-size:12px;line-height:1.4}.v2-edit-hint[hidden]{display:none!important}
 #v2EdRun[hidden],#v2ClayCard[hidden]{display:none!important}
 
@@ -1008,3 +1008,14 @@ body.app-mode-print.print-v2-active .v2-viewer-slot .viewer-actions > #v2TbSave{
 .v2-parts-line[hidden]{display:none}
 .v2-parts-line span{font-weight:800;flex:1 1 100%}
 .v2-parts-line button{padding:4px 9px;border-radius:8px;border:1px solid #3a4a60;background:#1b2635;color:#e8eef6;font-weight:800;font-size:11px;cursor:pointer}
+
+
+/* v2.409 (Tim) — EDIT moved from the top bar into the ADVANCED window: a plain row, and the panel is part of the ADVANCED column instead of floating over the viewer */
+.v2-main-card > .v2-edit-row{display:block;width:100%;margin:0 0 10px;padding:9px 12px;border-radius:9px;border:1px solid #3a4b61;background:#142033;color:#e8eef5;font:inherit;font-size:12px;font-weight:800;text-align:left;cursor:pointer}
+.v2-main-card > .v2-edit-row:hover{border-color:#2f86ff}
+.v2-main-card > .v2-edit-row[aria-pressed="true"]{border-color:#2f86ff;background:#0f2a4d}
+.v2-main-card > .v2-edit-row::after{content:"▸";float:right;opacity:.7}.v2-main-card > .v2-edit-row[aria-pressed="true"]::after{content:"▾"}
+.v2-main-card > .v2-edit-panel{position:static;width:auto;max-height:none;overflow:visible;margin:0 0 10px;box-shadow:none}
+body.v2-editing .v2-main-card > .v2-main-controls,body.v2-editing .v2-main-card > .v2-main-title{display:none!important}
+
+.v2-shrink-mode{display:flex;flex-direction:column;gap:4px;margin:0 0 8px;font-size:12px;color:#cdd6e2}.v2-shrink-mode select{padding:6px;border-radius:8px;border:1px solid #3a4b61;background:#142033;color:#e8eef5;font:inherit}

@@ -212,7 +212,7 @@ await block(21, async () => {
   await waitFor(() => page.$('v2HealthScore')?.textContent === '100', 6000);
   ok(page.$('v2HealthScore').textContent === '100', 'K the figure shows 100 before SHRINK');
   page.w.__shrinkShrinkTarget = 20; // Test the 20% tidy path; the default is now 50%.
-  page.$('v2ShrinkBtn').click();
+  await waitFor(() => !page.$('v2ShrinkBtn').disabled && !page.$('v2ShrinkBtn').dataset.checking, 30000); ok(!page.$('v2ShrinkBtn').disabled, 'the SHRINK button is ready before it is clicked'); page.$('v2ShrinkBtn').click();   // v2.409: a click on the disabled button (health check still running) does nothing: that was the intermittent K/K2/K3/K4 failure
   ok(await waitFor(() => /Optimised|Looks the same|✓/.test(page.$('v2ShrinkResult').textContent) && !page.$('v2ShrinkBtn').disabled, 40000), 'K SHRINK IT finished');
   const root = window.__shrinkLive.root, h = await healthOf(root);
   ok(window.__shrinkWorkingModel() === root && page.app.optimizedModel === root, 'K the working model IS the live preview (the thing the slider drives)');
@@ -254,7 +254,7 @@ await block(22, async () => {
   const figure = await makeFigure();
   const page = await makePage({ model: figure, heightMm: 40, live: { ratio: 0.2 } });
   page.w.__shrinkSetWorkingModel(figure); await waitFor(() => page.$('v2HealthScore')?.textContent === '100', 6000);
-  page.$('v2ShrinkBtn').click();
+  await waitFor(() => !page.$('v2ShrinkBtn').disabled && !page.$('v2ShrinkBtn').dataset.checking, 30000); ok(!page.$('v2ShrinkBtn').disabled, 'the SHRINK button is ready before it is clicked'); page.$('v2ShrinkBtn').click();   // v2.409: a click on the disabled button (health check still running) does nothing: that was the intermittent K/K2/K3/K4 failure
   await waitFor(() => /✓/.test(page.$('v2ShrinkResult').textContent) && !page.$('v2ShrinkBtn').disabled, 40000);
   const oldRoot = window.__shrinkLive.root;
   const { root: fixed } = page.w.__shrinkFuse.repairModel(window.__shrinkWorkingModel());      // like pressing FIX IT after SHRINK
@@ -283,7 +283,7 @@ await block(23, async () => {
   const page = await makePage({ model: figure, heightMm: 40, live: { ratio: 0.1 } });
   page.w.__shrinkSetWorkingModel(figure); await waitFor(() => page.$('v2HealthScore')?.textContent === '100', 6000);
   page.w.__shrinkShrinkTarget = 10; // Test 10% rather than the new 50% default.
-  page.$('v2ShrinkBtn').click();
+  await waitFor(() => !page.$('v2ShrinkBtn').disabled && !page.$('v2ShrinkBtn').dataset.checking, 30000); ok(!page.$('v2ShrinkBtn').disabled, 'the SHRINK button is ready before it is clicked'); page.$('v2ShrinkBtn').click();   // v2.409: a click on the disabled button (health check still running) does nothing: that was the intermittent K/K2/K3/K4 failure
   await waitFor(() => /✓/.test(page.$('v2ShrinkResult').textContent) && !page.$('v2ShrinkBtn').disabled, 40000);
   ok(!/Tidied/.test(page.$('v2ShrinkResult').textContent) && (await healthOf(window.__shrinkLive.root)).clean, 'K3 nothing needed tidying, and the result is clean');
 });
@@ -293,7 +293,7 @@ await block(25, async () => {
   const page = await makePage({ model: figure, heightMm: 40, live: { ratio: 0.2 } });
   page.w.__shrinkSetWorkingModel(figure); await waitFor(() => page.$('v2HealthScore')?.textContent && page.$('v2HealthScore').textContent !== '—', 6000);
   ok(page.$('v2HealthScore').textContent !== '100', 'K4 setup: this figure is not healthy before SHRINK');
-  page.$('v2ShrinkBtn').click();
+  await waitFor(() => !page.$('v2ShrinkBtn').disabled && !page.$('v2ShrinkBtn').dataset.checking, 30000); ok(!page.$('v2ShrinkBtn').disabled, 'the SHRINK button is ready before it is clicked'); page.$('v2ShrinkBtn').click();   // v2.409: a click on the disabled button (health check still running) does nothing: that was the intermittent K/K2/K3/K4 failure
   await waitFor(() => /✓/.test(page.$('v2ShrinkResult').textContent) && !page.$('v2ShrinkBtn').disabled, 40000);
   await wait(300);
   ok(!/Tidied/.test(page.$('v2ShrinkResult').textContent) && !(await healthOf(window.__shrinkLive.root)).clean, 'K4 nothing was repaired behind the person\'s back');
@@ -408,6 +408,28 @@ await block(44, async () => {
   const page2 = await makePage({ model: models.inside(), heightMm: 40 });
   await pick(page2, '2'); await wait(300);
   ok(report(page2).length === 2, 'N5 and so does an inside-out model');
+});
+
+await block(46, async () => {
+  // v2.409 (Tim): SHRINK is "best for the printer" by default (the automatic search, here the harness's #autoBtn = 20%), and "SHRINK keeps" in ADVANCED can set a fixed share
+  const figure = await makeFigure(), tFull = triOf(figure);
+  const page = await makePage({ model: figure, heightMm: 40, live: { ratio: 0.2 } });
+  page.w.__shrinkSetWorkingModel(figure); await waitFor(() => page.$('v2HealthScore')?.textContent === '100', 6000);
+  ok(!!page.$('v2ShrinkMode') && page.$('v2ShrinkMode').value === '0' && !page.w.__shrinkShrinkTarget, 'S1 SHRINK keeps starts on "Best for the printer"');
+  await waitFor(() => !page.$('v2ShrinkBtn').disabled && !page.$('v2ShrinkBtn').dataset.checking, 30000);
+  page.$('v2ShrinkBtn').click();
+  ok(await waitFor(() => /✓/.test(page.$('v2ShrinkResult').textContent) && !page.$('v2ShrinkBtn').disabled, 40000), 'S1 SHRINK IT finished');
+  const r = triOf(page.w.__shrinkLive.root) / tFull;
+  ok(Math.abs(r - 0.2) < 0.04, `S1 by default it took the printer-based result (${(100 * r).toFixed(1)}% kept), not a flat 50%`);
+  const page2 = await makePage({ model: figure, heightMm: 40, live: { ratio: 0.2 } });
+  page2.w.__shrinkSetWorkingModel(figure); await waitFor(() => page2.$('v2HealthScore')?.textContent === '100', 6000);
+  page2.$('v2ShrinkMode').value = '50'; page2.$('v2ShrinkMode').dispatchEvent(new page2.w.Event('change', { bubbles: true }));
+  ok(page2.w.__shrinkShrinkTarget === 50, 'S2 choosing 50% in SHRINK keeps sets the fixed share');
+  await waitFor(() => !page2.$('v2ShrinkBtn').disabled && !page2.$('v2ShrinkBtn').dataset.checking, 30000);
+  page2.$('v2ShrinkBtn').click();
+  ok(await waitFor(() => /✓/.test(page2.$('v2ShrinkResult').textContent) && !page2.$('v2ShrinkBtn').disabled, 40000), 'S2 SHRINK IT finished');
+  const r2 = triOf(page2.w.__shrinkLive.root) / tFull;
+  ok(Math.abs(r2 - 0.5) < 0.06, `S2 with the option on it keeps about 50% (${(100 * r2).toFixed(1)}%)`);
 });
 
 console.log(failures() ? `\n${failures()} FAILED` : '\nall passed');

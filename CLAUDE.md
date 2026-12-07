@@ -4,13 +4,13 @@ Read this file before changing the repository.
 
 ## Current baseline
 
-- Current main release: **v2.407**. `audit-regression-tests-20261122` is an unreleased v2.408 review branch. (see CHANGELOG.md; the multitool core dates from v2.57; see "3D Print multitool" below). The old Simple wizard and the Racer preset were deleted in v2.239; their notes are in `ARCHIVE.md`.
+- Current user-facing release: **v2.409** (v2.408 = Detail slider queue fixes by ChatGPT; see CHANGELOG.md; the multitool core dates from v2.57; see "3D Print multitool" below). The old Simple wizard and the Racer preset were deleted in v2.239; their notes are in `ARCHIVE.md`.
 - Default branch: **main**
 - The current core engine graph is still **v2.18**.
 - v2.19–v2.25 are deliberately layered mainly through Simple-mode workflow/UI files rather than retagging the whole engine graph.
 - Current public app: https://gunpowderstudios.github.io/shrink/
 
-## Detail slider queue (v2.408 review branch)
+## Detail slider queue (v2.408)
 - `live-reduce.js` `request()` can run its delayed `pump()` while `runExact()` owns `R.busy`. The exact call now drains any queued slider request when it finishes. Keep the reducer's `request`-during-`runExact` test in `tests/livereduce.test.mjs`. `tests/multitool.test.mjs` also checks the visible model through 20%, 50%, 100%, 10%. Browser verification required before release.
 
 ## 3D Print multitool (v2.38 onward) — read this before touching print code
@@ -132,6 +132,10 @@ The repair fallback in `modelToSolid()` (`repairWholeModelSolid`, used when a me
 (v2.330) The Finished height row (`#v2Height` + `#v2HeightRange`) and `#v2ResizeBtn` are moved by `ensureMagicButton()` into `.v2-side-height` at the top of `#v2SideStack`, above `#v2MagicBtn`. Uniform / Width / Depth stay in `.v2-main-size` (ADVANCED). Everything finds them by id, so nothing else changed. `tests/clay.test.mjs` HT1 (3 cases) already failed before this and still does.
 
 (v2.331) SHRINK keeps a fixed share of the triangles (Tim: the automatic search lost too much detail). `shrinkModelInner()` calls `window.__shrinkApplyDetail(target)` (= `applyDetailValue`, so the slider and `detailScale` stay right), then waits for `shrink:live-busy` true -> false (2.5 s grace if it never starts, 4 min cap) instead of clicking `#autoBtn`. Target = `window.__shrinkShrinkTarget ?? 50`, capped by `window.__shrinkShrinkCap`; `0` or no live reducer (jsdom) = the old `#autoBtn` search (`fixedShrinkReady()`). QUICK-FIX step 1b no longer walks the printer-quality ladder in this mode: if still over `FUSE_MAX_TRIANGLES` it shrinks once more with the cap set to ~90% of the limit. The printer quality no longer changes how far SHRINK goes (it still sets the printer tag/detail used elsewhere). BATCH therefore also lands at 50%. The real reducer path is untested in a real browser (jsdom test ED40 stubs it).
+
+(v2.409, Tim) SHRINK is "best for the printer" again: the automatic `#autoBtn` search (smallest version that still prints as well as the chosen printer shows) is the DEFAULT; v2.331 to v2.408 made a fixed 50% the default and Tim judged that pointless (it keeps big files big and can leave a model over `FUSE_MAX_TRIANGLES`). A fixed share is an option: `#v2ShrinkMode` ("SHRINK keeps", in `.v2-main-extras` in ADVANCED: Best for the printer / 75 / 50 / 25 %, saved in `localStorage['shrink-shrink-target']`) sets `window.__shrinkShrinkTarget` (0 or unset = the search; `shrinkTargetPct()`/`fixedShrinkReady()`). QUICK-FIX step 1b stays dead (AUTO-SHRINK does not fuse). If the search loses too much detail on a model, tune the search strictness (`__shrinkStrict`), do not go back to a flat %. Tests S1/S2 (multitool), ED40.
+(v2.409, Tim) EDIT moved into ADVANCED: the blue EDIT button on the top bar is gone. `#v2TabEdit` is now a plain "EDIT TOOLS" row (class `v2-edit-row`) at the top of `.v2-main-card`, and `#v2EditPanel` sits right under it (static, not floating over the viewer). While EDIT is open (`body.v2-editing`) the size/detail/SHRINK/FIX/FUSE/DOWNLOAD controls (`.v2-main-controls`) are hidden; opening EDIT (button or the E key) opens ADVANCED first, and closing ADVANCED closes EDIT (`setLeft`). ED1/ED33 updated. Real-browser layout untested (tall tool panel inside the narrow column).
+(v2.409) multitool tests: wait until `#v2ShrinkBtn` is enabled and not `data-checking` before clicking it. A click on a disabled button does nothing, so a fast `healthScore === '100'` wait lost the click on slower machines (the intermittent K/K2/K3/K4 failures; `__shrinkLive.root` stayed null because SHRINK never started). Not a production bug.
 
 (v2.332) Alt + left drag orbits while any EDIT tool is active: lasso/razor `on()`, sculpt pointerdown/move and `wirePartDrag` pointerdown all return early on `e.altKey` (like Ctrl/Cmd), so OrbitControls (LEFT = rotate) gets the drag. Test ED41. Real-browser orbit untested.
 

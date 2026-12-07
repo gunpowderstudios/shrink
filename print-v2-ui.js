@@ -2315,7 +2315,9 @@
     const src = $('autoBtn'); for (let i = 0; i < 900 && src?.disabled; i++) await wait(100);
     if (src?.disabled) { window.__shrinkShrinkNote = 'skipped: the SHRINK engine button stayed disabled for 90 s'; throw new Error('the shrink engine was not ready'); }
     shrinkRunning = true; setWorking(true, 0, 'Shrinking…'); try { return await shrinkModelInner(...a); } finally { shrinkRunning = false; setWorking(false); const sb = $('v2ShrinkBtn'); if (sb?.dataset.checking) sb.disabled = true; } }
-  const fixedShrinkReady = () => !!(window.__shrinkApplyDetail && window.__shrinkLive?.root && window.__shrinkShrinkTarget !== 0);
+  // v2.409 (Tim): SHRINK is "best for the printer" again (the automatic search: the smallest version that still prints as well as the chosen printer can show). A fixed share of the triangles is now an OPTION (ADVANCED > SHRINK keeps, or `window.__shrinkShrinkTarget = 50`); 0 / unset = the search. v2.331-v2.408 made a fixed 50% the default.
+  const shrinkTargetPct = () => { const t = Number(window.__shrinkShrinkTarget); return t > 0 ? Math.min(100, t) : 0; };
+  const fixedShrinkReady = () => !!(window.__shrinkApplyDetail && window.__shrinkLive?.root && shrinkTargetPct() > 0);
   async function shrinkModelInner() {
     const source = $('autoBtn');
     const btn = $('v2ShrinkBtn');
@@ -2348,9 +2350,9 @@
       $('v2ShrinkResult').innerHTML = `<strong>Could not SHRINK</strong><span>${err.message}</span>`;
       return;
     }
-    // v2.331: SHRINK keeps a fixed share of the triangles (50% unless `window.__shrinkShrinkTarget` says otherwise; 0 = the old automatic search),
+    // v2.331 / v2.409: SHRINK keeps a fixed share of the triangles only when `window.__shrinkShrinkTarget` > 0 (ADVANCED > SHRINK keeps); by default it runs the printer-based automatic search,
     // because the automatic search lost too much detail. The share goes through the same path as the Detail slider, so the slider reads it and can be moved afterwards.
-    const target = fixedShrinkReady() ? Math.max(1, Math.min(100, Number(window.__shrinkShrinkCap) || 100, window.__shrinkShrinkTarget ?? 50)) : null;
+    const target = fixedShrinkReady() ? Math.max(1, Math.min(100, Number(window.__shrinkShrinkCap) || 100, shrinkTargetPct())) : null;
     let pct = 8;
     if (target) { progress(card, 8, `Keeping ${target}% of the triangles…`); $('v2ShrinkResult').textContent = `SHRINK is keeping ${target}% of the triangles.`; }
     else { progress(card, 8, 'Finding the smallest version that still looks the same…'); $('v2ShrinkResult').textContent = 'SHRINK is testing different detail levels automatically.'; source.click(); }
@@ -2835,6 +2837,13 @@
     if (main) {
       let ex = main.querySelector('.v2-main-extras'); if (!ex) { ex = document.createElement('div'); ex.className = 'v2-main-extras'; main.appendChild(ex); }
       const hl = document.querySelector('.v2-auto-hollow'), gl = $('v2SideGlb');
+      if (!$('v2ShrinkMode')) {   // v2.409: SHRINK keeps: best for the printer (default) or a fixed share of the triangles
+        const lab = document.createElement('label'); lab.className = 'v2-shrink-mode'; lab.innerHTML = '<span>SHRINK keeps</span><select id="v2ShrinkMode"><option value="0">Best for the printer (recommended)</option><option value="75">75% of the triangles</option><option value="50">50% of the triangles</option><option value="25">25% of the triangles</option></select>';
+        const sel = lab.querySelector('select'); let saved = ''; try { saved = localStorage.getItem('shrink-shrink-target') || ''; } catch {}
+        if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved; window.__shrinkShrinkTarget = Number(sel.value) || 0;
+        sel.addEventListener('change', () => { window.__shrinkShrinkTarget = Number(sel.value) || 0; try { localStorage.setItem('shrink-shrink-target', sel.value); } catch {} });
+        ex.insertBefore(lab, ex.firstChild);
+      }
       if (hl && hl.parentNode !== ex) ex.appendChild(hl);
       if (gl && gl.parentNode !== ex) ex.appendChild(gl);
     }
@@ -3232,15 +3241,16 @@
     const advancedToggle = $('v2LeftToggle');
     const viewerActions = viewerPanel?.querySelector('.viewer-toolbar .viewer-actions');
     if (advancedToggle && viewerActions) viewerActions.insertBefore(advancedToggle, viewerActions.firstChild);
-    // v2.321: EDIT sits right of ADVANCED on the top menu; its tools drop down in their own panel over the viewer, so the ADVANCED column can stay shut and the model keeps the room.
-    { const ed = document.createElement('button'); ed.type = 'button'; ed.id = 'v2TabEdit'; ed.className = 'v2-edit-toggle'; ed.setAttribute('aria-pressed', 'false'); ed.textContent = 'EDIT'; ed.title = 'Lasso, razor, sculpt, shapes and paste a part';
-      if (viewerActions) viewerActions.insertBefore(ed, advancedToggle ? advancedToggle.nextSibling : viewerActions.firstChild); else (viewerPanel || dashboard).appendChild(ed);
-      const pn = $('v2EditPanel'); if (pn) (viewerPanel || dashboard).appendChild(pn);
-      ed.addEventListener('click', () => setMainTab(editActive() ? 'finish' : 'edit')); pn?.querySelector('.v2-edit-close')?.addEventListener('click', () => setMainTab('finish')); }
+    // v2.409 (Tim): EDIT lives inside the ADVANCED window now (no blue button on the top bar). A plain EDIT TOOLS row at the top of the ADVANCED card opens the tools under it; the size/detail/SHRINK/FIX/FUSE/DOWNLOAD controls step aside while it is open.
+    { const ed = document.createElement('button'); ed.type = 'button'; ed.id = 'v2TabEdit'; ed.className = 'v2-edit-row'; ed.setAttribute('aria-pressed', 'false'); ed.textContent = 'EDIT TOOLS'; ed.title = 'Lasso, razor, sculpt, shapes, text and paste a part';
+      const pn = $('v2EditPanel'), mc = dashboard.querySelector('.v2-main-card'), mainEl = mc?.querySelector(':scope > .v2-main-controls');
+      if (mc && mainEl) { mc.insertBefore(ed, mainEl); if (pn) mc.insertBefore(pn, mainEl); } else { (viewerPanel || dashboard).appendChild(ed); if (pn) (viewerPanel || dashboard).appendChild(pn); }
+      ed.addEventListener('click', () => { const opening = !editActive(); if (opening) window.__shrinkLeftPanel?.(true); setMainTab(opening ? 'edit' : 'finish'); });
+      pn?.querySelector('.v2-edit-close')?.addEventListener('click', () => setMainTab('finish')); }
     toolbarize();   // v2.381: the buttons that were under the health box join ADVANCED / EDIT
     // The panel folds away again (as before v2.215); the choice is remembered.
     { const tg = $('v2LeftToggle');
-      const setLeft = open => { dashboard.dataset.left = open ? 'open' : 'closed'; tg.setAttribute('aria-expanded', String(open)); tg.textContent = 'ADVANCED' /* v2.236: just the one word, open or closed */; };
+      const setLeft = open => { dashboard.dataset.left = open ? 'open' : 'closed'; if (!open && editActive()) setMainTab('finish');   /* v2.409: the edit tools live inside ADVANCED, so closing it closes them */ tg.setAttribute('aria-expanded', String(open)); tg.textContent = 'ADVANCED' /* v2.236: just the one word, open or closed */; };
       setLeft(false);   // v2.223: always starts closed on load; the old remembered choice is ignored
       tg.addEventListener('click', () => { const o = dashboard.dataset.left !== 'open'; setLeft(o); window.dispatchEvent(new Event('resize')); dimRetry = 0; refreshDims(); });
       window.__shrinkLeftPanel = setLeft; }

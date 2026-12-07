@@ -12,7 +12,7 @@ const height = (page, THREE = page.w.__shrinkApp?.THREE) => { const b = new THRE
 
 { const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/' }); const w = page.w; await wait(400);
   const card = page.$('v2EditCard'); ok(!!card && !!page.$('v2EditPane')?.contains(card), 'ED1 the Edit model card lives in the EDIT pane');
-  ok(page.$('v2EditPanel').hidden === true && page.$('v2TabEdit')?.getAttribute('aria-pressed') === 'false' && !page.$('v2EditCard').closest('.v2-main-card') && !page.$('v2TabFinish'), 'ED1 the EDIT tools start folded away in their own panel, with an EDIT button of their own');
+  ok(page.$('v2EditPanel').hidden === true && page.$('v2TabEdit')?.getAttribute('aria-pressed') === 'false' && !!page.$('v2EditCard').closest('.v2-main-card') && !page.$('v2TabFinish'), 'ED1 (v2.409) the EDIT tools start folded away inside the ADVANCED window, with an EDIT TOOLS row of their own');
   ok(!!page.$('v2EdGo') && /CUT SHAPE OUT/.test(page.$('v2EdGo').textContent), 'ED1 the button reads CUT SHAPE OUT for the default (cut a cube)');
   page.$('v2TabEdit').click(); await wait(100);
   ok(page.$('v2EditPanel').hidden === false && page.$('v2TabEdit').getAttribute('aria-pressed') === 'true', 'ED2 clicking EDIT drops the panel down');
@@ -385,9 +385,11 @@ const height = (page, THREE = page.w.__shrinkApp?.THREE) => { const b = new THRE
 { const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/' }); const w = page.w; await wait(400);
   const dash = page.$('v2LeftToggle').closest('.print-v2-dashboard') || w.document.querySelector('.print-v2-dashboard');
   ok(dash.dataset.left === 'closed' && page.$('v2EditPanel').hidden === true, 'ED33 ADVANCED and the edit panel both start closed');
-  const adv = page.$('v2LeftToggle'), ed = page.$('v2TabEdit'); ok(!!ed && adv.parentElement === ed.parentElement && adv.nextElementSibling === ed, 'ED33 the EDIT button sits right next to ADVANCED');
+  const adv = page.$('v2LeftToggle'), ed = page.$('v2TabEdit'); ok(!!ed && !adv.parentElement.contains(ed) && !!ed.closest('.v2-main-card') && !w.document.querySelector('.viewer-actions .v2-edit-toggle') && ed.nextElementSibling === page.$('v2EditPanel'), 'ED33 (v2.409) there is no EDIT button on the top bar; the EDIT TOOLS row is inside the ADVANCED card');
   ed.click(); await wait(80);
-  ok(page.$('v2EditPanel').hidden === false && dash.dataset.left === 'closed' && !page.$('v2EditPanel').closest('.v2-left-stack') && page.$('v2EditPanel').contains(page.$('v2EditCard')), 'ED33 EDIT opens its own panel while ADVANCED stays closed');
+  ok(page.$('v2EditPanel').hidden === false && dash.dataset.left === 'open' && !!page.$('v2EditPanel').closest('.v2-left-stack') && page.$('v2EditPanel').contains(page.$('v2EditCard')), 'ED33 (v2.409) EDIT TOOLS opens ADVANCED and shows the tools inside it');
+  page.$('v2LeftToggle').click(); await wait(50); ok(dash.dataset.left === 'closed' && page.$('v2EditPanel').hidden === true, 'ED33 closing ADVANCED closes the edit tools');
+  ed.click(); await wait(80);
   page.$('v2EditPanel').querySelector('.v2-edit-close').click(); await wait(50);
   ok(page.$('v2EditPanel').hidden === true && ed.getAttribute('aria-pressed') === 'false', 'ED33 the close button folds it away');
   adv.click(); await wait(50); ed.click(); await wait(50); ok(dash.dataset.left === 'open' && page.$('v2EditPanel').hidden === false, 'ED33 both can be open together');
@@ -545,10 +547,11 @@ const height = (page, THREE = page.w.__shrinkApp?.THREE) => { const b = new THRE
   let asked = null, autoClicks = 0; page.$('autoBtn').addEventListener('click', () => { autoClicks++; });
   w.__shrinkApplyDetail = async v => { asked = v; setTimeout(() => { w.dispatchEvent(new w.CustomEvent('shrink:live-busy', { detail: { busy: true } })); setTimeout(() => w.dispatchEvent(new w.CustomEvent('shrink:live-busy', { detail: { busy: false } })), 60); }, 40); };
   w.__shrinkLive = { root: w.__shrinkWorkingModel() };
+  w.__shrinkShrinkTarget = 50;   // v2.409: a fixed share is an option now (SHRINK keeps), not the default
   page.$('v2ShrinkBtn').click(); await waitFor(() => asked !== null, 20000);
-  ok(asked === 50 && autoClicks === 0, 'ED40 SHRINK keeps 50% through the Detail path and does not run the automatic search (asked ' + asked + ', auto clicks ' + autoClicks + ')');
+  ok(asked === 50 && autoClicks === 0, 'ED40 with SHRINK keeps = 50% it keeps 50% through the Detail path and does not run the automatic search (asked ' + asked + ', auto clicks ' + autoClicks + ')');
   ok(await waitFor(() => /✓|Optimised|kept|%/.test(page.$('v2ShrinkResult').textContent) && !page.$('v2ShrinkBtn').disabled, 30000), 'ED40 it finishes after the reducer goes idle: ' + page.$('v2ShrinkResult').textContent.slice(0, 80));
-  w.__shrinkShrinkTarget = 0; asked = null; page.$('v2ShrinkBtn').click(); await wait(600); ok(asked === null && autoClicks >= 1, 'ED40 window.__shrinkShrinkTarget = 0 brings back the automatic search');
+  w.__shrinkShrinkTarget = 0; asked = null; page.$('v2ShrinkBtn').click(); await wait(600); ok(asked === null && autoClicks >= 1, 'ED40 window.__shrinkShrinkTarget = 0 (the default) runs the automatic printer-based search');
 }
 { const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/' }); const w = page.w; await wait(400);
   page.$('v2TabEdit').click(); await wait(100);

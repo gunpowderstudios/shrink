@@ -1,6 +1,11 @@
 # CHANGELOG — SHRINK 3D
 
-## v2.408 (draft review branch, not deployed)
+## v2.409
+- SHRINK is "best for the printer" again (Tim): the automatic search that keeps what the chosen printer can show is the default. The fixed 50% of v2.331 to v2.408 is now an option: ADVANCED > "SHRINK keeps" (Best for the printer / 75% / 50% / 25%; remembered in the browser).
+- EDIT moved into the ADVANCED window: the blue EDIT button on the top bar is gone. "EDIT TOOLS" is the first row of the ADVANCED card and the tools open under it. Opening EDIT (or pressing E) opens ADVANCED; closing ADVANCED closes EDIT.
+- Tests: the intermittent multitool failure (K, K2, K3, K4, and the "null model" errors after them) was a test race, not an app bug: the test clicked SHRINK IT while the button was still disabled for its first health check, so nothing started. The tests now wait for the button to be ready. New tests S1/S2; ED1, ED33, ED40 updated.
+
+## v2.408
 - Regression suite now includes Text geometry tests, and auto-height tests distinguish manual override from a new upload.
 - Detail slider regression covers 20% → 50% → 100% → 10% against actual visible geometry and reducer rebasing.
 - Fixed a live reduction scheduling race: if a slider timer fires while an exact reduction is busy, the queued slider request is processed when the exact reduction finishes, instead of being stranded.
