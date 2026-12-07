@@ -1,5 +1,8 @@
 # CHANGELOG — SHRINK 3D
 
+## v2.413
+- Strapline under SHRINK 3D is now "Your ONE-STOP model reducer. FIX, FUSE & SHRINK" (Tim).
+
 ## v2.412
 - After the size or settings change, the toolbar button now just says "Re-Shrink" (it used to read "AUTO-SHRINK — settings changed" and spilled out of its box).
 
