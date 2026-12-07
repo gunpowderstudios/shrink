@@ -1,5 +1,8 @@
 # CHANGELOG — SHRINK 3D
 
+## v2.410
+- Flipped faces on their own no longer trigger the BATCH warning, the amber health score or the red box on big models (Tim: a 140 MB model with 499 flipped faces and 25 pieces "prints fine" but was flagged). With no open edges, up to 250 non-manifold edges and up to 250 flipped faces or 0.1% of the triangles (whichever is more) now count as minor, so the row ticks green. Open edges and real tangles still warn. Test W3.
+
 ## v2.409
 - SHRINK is "best for the printer" again (Tim): the automatic search that keeps what the chosen printer can show is the default. The fixed 50% of v2.331 to v2.408 is now an option: ADVANCED > "SHRINK keeps" (Best for the printer / 75% / 50% / 25%; remembered in the browser).
 - EDIT moved into the ADVANCED window: the blue EDIT button on the top bar is gone. "EDIT TOOLS" is the first row of the ADVANCED card and the tools open under it. Opening EDIT (or pressing E) opens ADVANCED; closing ADVANCED closes EDIT.

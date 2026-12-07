@@ -232,10 +232,12 @@
 
   // v2.199: a handful of stray edges (no holes) is "minor": slicers repair it on their own, so it costs 5 points and shows green/amber, not red.
   const MINOR_MAX = 250;   // v2.249: was 10; slicers cope with a few hundred stray edges, and Make watertight costs far more detail than that is worth
+  // v2.410 (Tim): flipped faces alone are milder than open or non-manifold edges (the surface is still closed; slicers turn them the right way on load), so their allowance grows with the model: up to MINOR_MAX, or 0.1% of the triangles if that is more (a 140 MB / 2.8M-triangle model had 499 and was flagged). Non-manifold edges keep the flat MINOR_MAX. Same rule in batch.js `minor()` and print-export-safety.js `showDiagnostic()`.
+  const MINOR_FLIP_SHARE = 0.001;
   function minorCount(h) {
     if (!h || h.openEdges > 0) return 0;
-    const n = (h.pinchedEdges || 0) + (h.flippedEdges || 0);
-    return n > 0 && n <= MINOR_MAX ? n : 0;
+    const p = h.pinchedEdges || 0, f = h.flippedEdges || 0, flipMax = Math.max(MINOR_MAX, Math.floor((h.triangles || 0) * MINOR_FLIP_SHARE));
+    return p + f > 0 && p <= MINOR_MAX && f <= flipMax ? p + f : 0;
   }
   function healthScore(h) {
     if (!h) return { score: 0, label: 'Checking…', level: 'checking' };

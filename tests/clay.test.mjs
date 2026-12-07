@@ -210,6 +210,16 @@ const bakedVolume = m => { let v = 0; m.updateMatrixWorld(true); m.traverse(o =>
     card.querySelectorAll('strong')[1].textContent = '400'; ok(B.deps.minor() === null, 'W2 four hundred bad edges is not minor');
     card.querySelectorAll('strong')[1].textContent = '0'; card.querySelectorAll('strong')[2].textContent = '9'; ok(B.deps.minor() === 9, 'W2 nine flipped faces and nothing else is minor too (v2.197)');
     card.remove(); B.deps.minor = keep; }
+  // W3 (v2.410): flipped faces alone may be up to 0.1% of the triangles (a 2.8M-triangle model with 499 flipped faces printed fine and was flagged)
+  { const keep = B.deps.minor; const card = w.document.createElement('div'); card.id = 'v2HealthCard';
+    const rows = (tri, open, nm, fl) => { card.innerHTML = `<div class="v2-health-row"><span>Triangles</span><strong>${tri}</strong></div><div class="v2-health-row"><span>Open edges</span><strong>${open}</strong></div><div class="v2-health-row"><span>Non-manifold</span><strong>${nm}</strong></div><div class="v2-health-row"><span>Flipped faces</span><strong>${fl}</strong></div>`; };
+    w.document.body.appendChild(card);
+    rows('2,800,000', 0, 0, 499); ok(B.deps.minor() === 499, 'W3 499 flipped faces on 2.8 million triangles is minor');
+    rows('100,000', 0, 0, 499); ok(B.deps.minor() === null, 'W3 499 flipped faces on only 100,000 triangles is not minor');
+    rows('2,800,000', 0, 0, 3000); ok(B.deps.minor() === null, 'W3 3,000 flipped faces on 2.8 million is over 0.1% and not minor');
+    rows('2,800,000', 0, 400, 10); ok(B.deps.minor() === null, 'W3 400 non-manifold edges keep the flat limit whatever the size');
+    rows('2,800,000', 5, 0, 499); ok(B.deps.minor() === null, 'W3 any open edge is still a real problem');
+    card.remove(); B.deps.minor = keep; }
 }
 
 /* ---- the printer and quality are remembered ---- */

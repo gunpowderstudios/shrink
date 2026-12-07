@@ -230,7 +230,8 @@ const deps = {
     if (!('Non-manifold' in v)) return null;
     const n = x => Number(String(x ?? '0').replace(/,/g, '')) || 0;
     const bad = n(v['Non-manifold']) + n(v['Flipped faces']);      // v2.197: a few flipped faces count like a few non-manifold edges
-    return n(v['Open edges']) === 0 && bad > 0 && bad <= MINOR_EDGES ? bad : null;
+    const flipMax = Math.max(MINOR_EDGES, Math.floor(n(v['Triangles']) * 0.001));   // v2.410: flipped faces may be up to 0.1% of the triangles (the non-manifold edges keep the flat limit)
+    return n(v['Open edges']) === 0 && bad > 0 && n(v['Non-manifold']) <= MINOR_EDGES && n(v['Flipped faces']) <= flipMax ? bad : null;
   },
   // what is still wrong, read from the MODEL HEALTH box: e.g. ['13 non-manifold edges']
   healthIssues: () => {
