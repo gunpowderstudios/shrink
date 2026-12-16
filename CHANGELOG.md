@@ -1,5 +1,10 @@
 # CHANGELOG — SHRINK 3D
 
+## v2.414
+- Wheel splitter (Game mode): small stray pieces of the car body that were cut out with a wheel (arch lining, paint just inside the tyre circle) now go back to the body. A wheel keeps its main piece(s); pieces under 15% of the biggest are returned. Whole separate shells (a hub) are never touched.
+- New "Wheel circle" slider in Car wheels > Adjust (80-110%, default 100% = as before). Tim's Ford Anglia test at 95% is now a setting.
+- Not built: the optional "dark tyres only" colour filter. Test added in tests/wheel-split.test.mjs. Not checked in a real browser or on the real Lotus/Mini/Anglia files.
+
 ## v2.413
 - Strapline under SHRINK 3D is now "Your ONE-STOP model reducer. FIX, FUSE & SHRINK" (Tim).
 

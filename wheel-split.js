@@ -1,8 +1,8 @@
 // SHRINK 3D v2.90 — "Separate the wheels" panel (Game mode). The cutting is in wheel-split-core.js; this is the switch and the message. The live preview keeps showing the reduced model; the split exists in the saved GLB only.
-import { splitWheels } from './wheel-split-core.js?v=2.147';
+import { splitWheels } from './wheel-split-core.js?v=2.414';
 
 const $ = id => document.getElementById(id);
-function fresh(layout) { return { layout: layout || '4', shiftFront: 0, shiftRear: 0, trackFront: 0, trackRear: 0, front: 0, rear: 0, dyFront: 0, dyRear: 0, dyW: { Wheel_FL: 0, Wheel_FR: 0, Wheel_RL: 0, Wheel_RR: 0, Wheel_F: 0, Wheel_L: 0, Wheel_R: 0 }, sizeFront: 1, sizeRear: 1, widthFront: 1, widthRear: 1 }; }
+function fresh(layout) { return { layout: layout || '4', circle: 1, shiftFront: 0, shiftRear: 0, trackFront: 0, trackRear: 0, front: 0, rear: 0, dyFront: 0, dyRear: 0, dyW: { Wheel_FL: 0, Wheel_FR: 0, Wheel_RL: 0, Wheel_RR: 0, Wheel_F: 0, Wheel_L: 0, Wheel_R: 0 }, sizeFront: 1, sizeRear: 1, widthFront: 1, widthRear: 1 }; }
 const api = window.__shrinkWheels = { enabled: true, last: null, adj: fresh() };
 
 // Called by app.js on the document that is about to be saved. Never throws: a failure leaves the model as it was.
@@ -75,6 +75,8 @@ function inject() {
     <div class="control-block compact"><label for="wheelLayout">Wheel layout</label><select id="wheelLayout"><option value="4">4 wheels (two axles)</option><option value="3">3 wheels (one at the front, two at the back)</option><option value="2">2 wheels (one axle, e.g. a caravan)</option><option value="auto">Auto (try 4, then 3)</option></select></div>
     <div class="hint">Cuts the wheels out as their own parts (Wheel_FL/FR/RL/RR, Wheel_F + Wheel_RL/RR on a three-wheeler, or Wheel_L + Wheel_R on a one-axle caravan: use the Front sliders), each pivoting on its own centre, so a game can spin and steer them. The car must sit on its wheels. The preview looks the same; the wheels are separate in the saved file.</div>
     <details id="wheelAdjust" class="fold tiny" open><summary>Adjust wheels (only if the markers look wrong)</summary><div class="fold-inner">
+      <div class="range-heading"><label for="wheelSizeCircle">Wheel circle (how much of the car is taken)</label><output id="wheelSizeCircleV">100%</output></div><input id="wheelSizeCircle" type="range" min="80" max="110" step="1" value="100">
+      <div class="hint">Lower it (try 95%) if bits of the car body show on the wheels; raise it if the tyre edge is cut off.</div>
       <div class="wheel-group"><b>Front wheels</b></div>
       <div class="range-heading"><label for="wheelSizeFront">Front wheel size</label><output id="wheelSizeFrontV">100%</output></div><input id="wheelSizeFront" type="range" min="25" max="200" step="1" value="100">
       <div class="range-heading"><label for="wheelFront">Front forward / back</label><output id="wheelFrontV">0</output></div><input id="wheelFront" type="range" min="-200" max="200" step="1" value="0">
@@ -104,9 +106,10 @@ function inject() {
   host.insertBefore(d, before);
   $('wheelSplit').addEventListener('change', e => { api.enabled = e.target.checked; if (!api.enabled) { clearMarkers(); report(null); } });
   const bind = (id, key, scale, label) => $(id).addEventListener('input', e => { const v = Number(e.target.value); api.adj[key] = v / scale; $(id + 'V').textContent = label(v); placeMarkers(); });
+  bind('wheelSizeCircle', 'circle', 100, v => v + '%');
   bind('wheelFront', 'front', 100, v => String(v)); bind('wheelShiftFront', 'shiftFront', 100, v => String(v)); bind('wheelShiftRear', 'shiftRear', 100, v => String(v)); bind('wheelTrackFront', 'trackFront', 100, v => String(v)); bind('wheelTrackRear', 'trackRear', 100, v => String(v)); bind('wheelRear', 'rear', 100, v => String(v)); bind('wheelDyFront', 'dyFront', 100, v => String(v)); bind('wheelDyRear', 'dyRear', 100, v => String(v)); bind('wheelSizeFront', 'sizeFront', 100, v => v + '%'); bind('wheelSizeRear', 'sizeRear', 100, v => v + '%'); bind('wheelWidthFront', 'widthFront', 100, v => v + '%'); bind('wheelWidthRear', 'widthRear', 100, v => v + '%');
   for (const k of ['FL', 'FR', 'RL', 'RR', 'F', 'L', 'R']) $('wheelDy' + k).addEventListener('input', e => { const v = Number(e.target.value); api.adj.dyW['Wheel_' + k] = v / 100; $('wheelDy' + k + 'V').textContent = String(v); placeMarkers(); });
-  $('wheelAdjReset').addEventListener('click', () => { api.adj = fresh(api.adj.layout); for (const id of ['wheelFront', 'wheelRear', 'wheelShiftFront', 'wheelShiftRear', 'wheelTrackFront', 'wheelTrackRear', 'wheelDyFront', 'wheelDyRear', 'wheelDyFL', 'wheelDyFR', 'wheelDyRL', 'wheelDyRR', 'wheelDyF', 'wheelDyL', 'wheelDyR', 'wheelSizeFront', 'wheelSizeRear', 'wheelWidthFront', 'wheelWidthRear']) { const e = $(id); e.value = /Size|Width/.test(id) ? 100 : 0; e.dispatchEvent(new Event('input')); } });
+  $('wheelAdjReset').addEventListener('click', () => { api.adj = fresh(api.adj.layout); for (const id of ['wheelFront', 'wheelRear', 'wheelShiftFront', 'wheelShiftRear', 'wheelTrackFront', 'wheelTrackRear', 'wheelDyFront', 'wheelDyRear', 'wheelDyFL', 'wheelDyFR', 'wheelDyRL', 'wheelDyRR', 'wheelDyF', 'wheelDyL', 'wheelDyR', 'wheelSizeFront', 'wheelSizeRear', 'wheelWidthFront', 'wheelWidthRear', 'wheelSizeCircle']) { const e = $(id); e.value = /Size|Width/.test(id) ? 100 : 0; e.dispatchEvent(new Event('input')); } });
   $('wheelLayout').addEventListener('change', e => { api.adj.layout = e.target.value; const v = e.target.value; $('wheelDy4').hidden = v === '3' || v === '2'; $('wheelDy3').hidden = v !== '3'; $('wheelDy2').hidden = v !== '2'; $('wheelDyRearPair').hidden = v === '2'; });
   $('wheelMarkers').addEventListener('click', () => { if (markers.length) clearMarkers(); else if (api.last?.found) showMarkers(api.last); else $('wheelSplitNote').textContent = 'Press Optimise with “Separate the wheels” ticked first.'; });
   return true;

@@ -7,11 +7,12 @@ function box(x0,x1,y0,y1,z0,z1,P,I){const b=P.length/3;for(const x of[x0,x1])for
 function cyl(cx,cy,cz,r,w,P,I){const b=P.length/3,N=24;for(let i=0;i<N;i++){const a=i/N*Math.PI*2;for(const z of[-w/2,w/2])P.push(cx+Math.cos(a)*r,cy+Math.sin(a)*r,cz+z);}
  for(let i=0;i<N;i++){const j=(i+1)%N,a=b+i*2,c=b+j*2;I.push(a,c,a+1,c,c+1,a+1);}
  const ca=P.length/3;P.push(cx,cy,cz-w/2,cx,cy,cz+w/2);for(let i=0;i<N;i++){const j=(i+1)%N;I.push(ca,b+j*2,b+i*2,ca+1,b+i*2+1,b+j*2+1);}}
-function car(alongZ,nodeT,three,axles){
+function car(alongZ,nodeT,three,axles,stray){
   const P=[],I=[],r=0.35,L=4,w=0.25;
   box(-2,2,0.35,1.0,-0.8,0.8,P,I); box(-0.6,1.0,1.0,1.5,-0.7,0.7,P,I);   // roof nearer the rear (+x is rear here)
   const nBody=I.length/3;
   if(three){cyl(-1.3,r,0,r,w,P,I);for(const z of[-0.75,0.75])cyl(1.3,r,z,r,w,P,I);}else for(const x of(axles||[-1.3,1.3]))for(const z of[-0.75,0.75])cyl(x,r,z,r,w,P,I);
+  if(stray){const b=P.length/3;P.push(-1.3,0.40,-0.75,-1.25,0.42,-0.75,-1.28,0.46,-0.75);I.push(b,b+1,b+2);}
   if(alongZ)for(let i=0;i<P.length;i+=3){const x=P[i],z=P[i+2];P[i]=-z;P[i+2]=x;}
   const doc=new Document(),buf=doc.createBuffer();
   const pos=doc.createAccessor().setType('VEC3').setArray(new Float32Array(P)).setBuffer(buf);
@@ -155,3 +156,13 @@ console.log('ok one axle');
   console.log('ok pivot centred');
 }
 console.log('wheel-split tests passed');
+
+// v2.414: a stray scrap of body inside the tyre circle goes back to the body; the circle size slider changes what counts as inside
+{const a=car(false,null,false,null,false),b=car(false,null,false,null,true);
+ const ra=splitWheels(a.doc),rb=splitWheels(b.doc);
+ assert.ok(rb.tidied>=1,'stray scrap tidied: '+rb.tidied);
+ assert.equal(rb.bodyTriangles,ra.bodyTriangles+1,'the scrap stays with the body');
+ assert.deepEqual(rb.wheels.map(w=>w.triangles),ra.wheels.map(w=>w.triangles),'wheels identical to the clean car');
+ const small=splitWheels(car(false,null).doc,{circle:0.9});
+ assert.ok(small.found&&small.wheels.length===4,'smaller circle still finds four wheels');
+ console.log('wheel tidy tests ok');}

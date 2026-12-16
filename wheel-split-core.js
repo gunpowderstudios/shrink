@@ -148,13 +148,14 @@ export function detectWheels(P, adj = {}) {
     wheels.push({ index: k++, axle: a, role: a.role, sz: a.single ? 1 : sz, single: a.single, name, cx: a.x, cy, zmid, centre: fromDet(a.x, cy, zmid), radius: a.r, width: a.t.tyreW * wf, wf, lo: a.t.lo, hi: a.t.hi });
   }
   // a wheel takes the triangles inside its circle (side view) and inside its tyre width; wf scales the width about the tyre's middle
+  const circ = adj.circle > 0 ? adj.circle : 1;   // v2.414: Wheel circle size, 1 = as before; below 1 keeps more of the arch lining on the body
   const classify = (x, y, z) => {
     const [X, Y, Z] = toDet(x, y, z);
     for (const w of wheels) {
       if (!w.axle.t.anyX && w.axle.sx * X <= 0) continue;
       const t = w.sz * (Z - w.zmid);   // distance from the tyre's middle, positive towards the outside of the car
       if (t < -w.lo * w.wf || t > w.hi * w.wf) continue;
-      if (Math.hypot(X - w.cx, Y - w.cy) < w.radius * 1.06) return w.index;
+      if (Math.hypot(X - w.cx, Y - w.cy) < w.radius * 1.06 * circ) return w.index;
     }
     return -1;
   };
@@ -232,7 +233,7 @@ export function splitWheels(doc, adj = {}) {
   const root = doc.getRoot(), buffer = root.listBuffers()[0] || doc.createBuffer(), scene = root.listScenes()[0];
   if (!scene) return { found: false, reason: 'The file has no scene.' };
   const perWheel = det.wheels.map(() => []), counts = det.wheels.map(() => 0);
-  let bodyTriangles = 0; const v = [0, 0, 0];
+  let bodyTriangles = 0, tidiedTotal = 0; const v = [0, 0, 0];
   const seenMesh = new Map(), emptied = [];
   for (const p of parts) {
     const { node, prim, pos, W } = p;
@@ -263,6 +264,16 @@ export function splitWheels(doc, adj = {}) {
       const owner = new Map();
       for (const [r, e] of tally) { if (e[0] < 12) continue; let best = -1, bn = 0; for (let k = 0; k < nW; k++) if (e[1 + k] > bn) { bn = e[1 + k]; best = k; } if (best >= 0 && bn >= 0.5 * e[0] && det.wheels[best].wf === 1) owner.set(r, best); }   // a hand-set tyre width (adj.widthFront / widthRear) keeps the plain cut
       if (owner.size) for (let t = 0; t < nTri; t++) { const o = owner.get(find(rep[corner(t, 0)])); if (o !== undefined) cls[t] = o; }
+      // v2.414 tidy-up: a wheel keeps its main piece(s). Small pieces cut out of the arch lining or paint just inside the tyre circle go back to the body.
+      // They are separate from the tyre once the body triangles between are left out. Pieces under 15% of the biggest stay with the body (whole separate shells, e.g. a hub, are never tidied); twin tyres and hubs are big enough to stay.
+      const par2 = new Int32Array(wid.size); for (let i = 0; i < par2.length; i++) par2[i] = i;
+      const f2 = x => { while (par2[x] !== x) { par2[x] = par2[par2[x]]; x = par2[x]; } return x; };
+      for (let t = 0; t < nTri; t++) if (cls[t] >= 0) { const ra = f2(rep[corner(t, 0)]), rb = f2(rep[corner(t, 1)]), rc = f2(rep[corner(t, 2)]); par2[rb] = ra; par2[f2(rc)] = f2(ra); }
+      const size = new Map(), big = new Int32Array(nW);
+      for (let t = 0; t < nTri; t++) if (cls[t] >= 0) { const r = f2(rep[corner(t, 0)]), n = (size.get(r) || 0) + 1; size.set(r, n); if (n > big[cls[t]]) big[cls[t]] = n; }
+      let tidied = 0;
+      for (let t = 0; t < nTri; t++) if (cls[t] >= 0 && size.get(f2(rep[corner(t, 0)])) < 0.15 * big[cls[t]] && !owner.has(find(rep[corner(t, 0)]))) { cls[t] = -1; tidied++; }
+      tidiedTotal += tidied;
     }
     for (let t = 0; t < nTri; t++) groups[1 + cls[t]].push(corner(t, 0), corner(t, 1), corner(t, 2));
     const semantics = prim.listSemantics();
@@ -325,6 +336,6 @@ export function splitWheels(doc, adj = {}) {
     const nd = doc.createNode(w.name).setTranslation(w.centre).setMesh(mesh).setExtras({ wheel: true, axle: det.axle, radius: w.radius, width: w.width });
     scene.addChild(nd); made.push({ name: w.name, role: w.role, sz: w.sz, single: w.single, triangles: counts[k], centre: w.centre, width: w.width, radius: w.radius });
   });
-  if (made.length < det.wheels.length) return { found: true, partial: true, wheels: made, bodyTriangles, axle: det.axle, lengthAxis: det.lengthAxis, radius: det.info.radius, width: det.info.width, frontSign: det.frontSign, adj: { ...adj } };
-  return { found: true, wheels: made, bodyTriangles, axle: det.axle, lengthAxis: det.lengthAxis, radius: det.info.radius, width: det.info.width, frontSign: det.frontSign, adj: { ...adj } };
+  if (made.length < det.wheels.length) return { found: true, partial: true, wheels: made, bodyTriangles, axle: det.axle, lengthAxis: det.lengthAxis, radius: det.info.radius, width: det.info.width, frontSign: det.frontSign, tidied: tidiedTotal, adj: { ...adj } };
+  return { found: true, wheels: made, bodyTriangles, axle: det.axle, lengthAxis: det.lengthAxis, radius: det.info.radius, width: det.info.width, frontSign: det.frontSign, tidied: tidiedTotal, adj: { ...adj } };
 }
