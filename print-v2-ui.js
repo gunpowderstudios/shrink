@@ -555,6 +555,7 @@
   }
   let dimRetry = 0;
   function refreshDims() {
+    try { bedUpdate(); } catch (e) { /* the bed note is best effort */ }
     const w = $('v2Width'), d = $('v2Depth'); if (!w || !d) return;
     const sz = modelSize(), h = Number($('v2Height')?.value) || 0;
     const ok = !!(sz && sz.y > 1e-9 && h);
@@ -2582,6 +2583,72 @@
   }
 
   // ---- matrix-style print bed + X/Y/Z arrows, shown once the model is centred ----
+  // ---- printer bed (v2.415): the green plate in the viewer is the real build plate of the chosen printer, with the full build height as an outline; MAX SIZE grows the model to the biggest that fits ----
+  const BEDS = [
+    { id: 'mars5u', label: 'Elegoo Mars 5 Ultra (153.36 × 77.76 × 165 mm)', name: 'Elegoo Mars 5 Ultra', x: 153.36, z: 77.76, y: 165 },
+    { id: 'mars5', label: 'Elegoo Mars 5 (143.43 × 89.6 × 150 mm)', name: 'Elegoo Mars 5', x: 143.43, z: 89.6, y: 150 },
+    { id: 'mars4u', label: 'Elegoo Mars 4 Ultra (218.88 × 122.88 × 220 mm)', name: 'Elegoo Mars 4 Ultra', x: 218.88, z: 122.88, y: 220 },
+    { id: 'custom', label: 'Custom size…', name: 'your printer', x: 150, z: 80, y: 150 },
+    { id: 'none', label: 'No printer (plain grid)', name: '', x: 0, z: 0, y: 0 }
+  ];
+  const BED_KEY = 'shrink-bed';
+  const bedSaved = () => { try { const v = JSON.parse(localStorage.getItem(BED_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } };
+  let bedState = (() => { const v = bedSaved(); const id = v && BEDS.some(b => b.id === v.id) ? v.id : 'mars5u'; return { id, cx: Number(v?.cx) > 0 ? Number(v.cx) : 150, cz: Number(v?.cz) > 0 ? Number(v.cz) : 80, cy: Number(v?.cy) > 0 ? Number(v.cy) : 150 }; })();
+  function bedNow() {
+    const b = BEDS.find(x => x.id === bedState.id) || BEDS[0];
+    if (b.id === 'none') return null;
+    return b.id === 'custom' ? { ...b, x: bedState.cx, z: bedState.cz, y: bedState.cy } : b;
+  }
+  // model size in mm at the chosen finished height (the view never rescales the model: export does, by Height / box height)
+  function modelMm() {
+    const sz = modelSize(), h = Number($('v2Height')?.value) || 0;
+    if (!sz || !(sz.y > 1e-9) || !(h > 0)) return null;
+    const k = h / sz.y; return { k, x: sz.x * k, y: h, z: sz.z * k };
+  }
+  function bedFit() {
+    const b = bedNow(), m = modelMm(); if (!b || !m) return null;
+    const tol = 0.05, f = Math.min(b.x / m.x, b.z / m.z, b.y / m.y);
+    return { bed: b, m, fits: m.x <= b.x + tol && m.z <= b.z + tol && m.y <= b.y + tol, maxFactor: f };
+  }
+  const fmt1 = v => String(Math.round(v * 10) / 10);
+  function bedNoteText() {
+    const r = bedFit(); if (!r) return bedNow() ? 'Open a model to see if it fits.' : '';
+    const { bed: b, m } = r, dims = `${fmt1(m.x)} × ${fmt1(m.z)} × ${fmt1(m.y)} mm`;
+    if (r.fits) return `Fits the ${b.name}: ${dims}`;
+    const over = [];
+    if (m.x > b.x + 0.05) over.push(`width ${fmt1(m.x)} > ${fmt1(b.x)}`);
+    if (m.z > b.z + 0.05) over.push(`depth ${fmt1(m.z)} > ${fmt1(b.z)}`);
+    if (m.y > b.y + 0.05) over.push(`height ${fmt1(m.y)} > ${fmt1(b.y)}`);
+    return `Too big for the ${b.name}: ${over.join(', ')} mm`;
+  }
+  let bedNoteLast = '';
+  function bedUpdateNote() { const el = $('v2BedNote'), t = bedNoteText(); if (el && el.textContent !== t) el.textContent = t; }
+  function bedUpdate() {
+    const el = $('v2BedNote'); const t = bedNoteText(), r = bedFit();
+    if (el) { if (el.textContent !== t) el.textContent = t; const st = !r ? '' : r.fits ? 'fits' : 'big'; if (el.dataset.state !== st) el.dataset.state = st; }
+    const mx = $('v2MaxSizeBtn'); if (mx) { const off = !r; if (mx.disabled !== off) mx.disabled = off; }
+    const cu = $('v2BedCustom'); if (cu) { const hide = bedState.id !== 'custom'; if (cu.hidden !== hide) cu.hidden = hide; }
+    const key = t + '|' + (modelMm()?.k || 0).toFixed(6) + '|' + bedState.id;
+    if (key !== bedNoteLast) { bedNoteLast = key; if (window.__shrinkViewer?.scene?.getObjectByName('shrinkBedGuide')) { try { showBedGuide(); } catch (e) { console.warn('bed guide', e); } } }
+  }
+  function saveBed() { try { localStorage.setItem(BED_KEY, JSON.stringify(bedState)); } catch { /* private window */ } }
+  function chooseBed(id) { if (!BEDS.some(b => b.id === id)) return; bedState.id = id; saveBed(); const sel = $('v2BedSel'); if (sel && sel.value !== id) sel.value = id; bedNoteLast = ''; try { if (sourceModel() && bedNow()) { centreOnBed(); showBedGuide(); } else if (sourceModel()) removeBedGuide(); } catch (e) { console.warn('bed', e); } bedUpdate(); }
+  // MAX SIZE: the biggest uniform size that fits the plate AND the build height; turns the model a quarter about Y first when that gives a bigger one
+  function maxSize() {
+    const r = bedFit(); if (!r) return { ok: false, text: 'Choose a printer bed and open a model first.' };
+    const { bed: b, m } = r; let f = r.maxFactor, turned = false;
+    const f2 = Math.min(b.x / m.z, b.z / m.x, b.y / m.y);
+    if (f2 > f * 1.02) {
+      const st = sourceModel()?.userData?.shrinkStretch;
+      if (!st || (st.x === 1 && st.z === 1)) { if (turnModel('y', 90)) { f = f2; turned = true; } }
+    }
+    const h = Math.floor(m.y * f * 10 - 1e-6) / 10;          // round DOWN to 0.1 mm so it never ends up a hair too big
+    setHeightMm(h);
+    try { centreOnBed(); showBedGuide(); } catch (e) { console.warn('bed', e); }
+    const r2 = bedFit();
+    return { ok: true, turned, height: h, fits: !!r2?.fits, text: `Set to ${fmt1(h)} mm high${turned ? ' (turned a quarter to fit better)' : ''}. ${bedNoteText()}` };
+  }
+  window.__shrinkBed = { get: () => ({ ...bedState, bed: bedNow() }), set: chooseBed, setCustom: (x, z, y) => { Object.assign(bedState, { cx: x, cz: z, cy: y }); saveBed(); bedNoteLast = ''; bedUpdate(); }, fit: bedFit, max: maxSize, note: bedNoteText, BEDS };
   function removeBedGuide() {
     const v = window.__shrinkViewer; if (!v) return;
     const g = v.scene.getObjectByName('shrinkBedGuide');
@@ -2602,11 +2669,31 @@
     const cell = [1, 2, 5, 10].map(m => m * pow).find(c => span * 1.7 / c <= 24) || 10 * pow;
     const half = Math.max(4, Math.ceil(span * 0.85 / cell)) * cell, n = Math.round(half * 2 / cell);
     const g = new THREE.Group(); g.name = 'shrinkBedGuide';
+    const bed = bedNow(), hmm = Number($('v2Height')?.value) || 0, kmm = hmm > 0 && size.y > 1e-9 ? hmm / size.y : 0;   // mm per world unit
+    if (bed && kmm > 0) {
+      // the real build plate (v2.415): its size in world units, centred where the model is centred, with the full build height drawn as an outline (red when the model does not fit)
+      const fit = bedFit(), col = fit && !fit.fits ? 0xff4d4d : 0x39ff7a;
+      const bx = bed.x / kmm, bz = bed.z / kmm, by = bed.y / kmm;
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(bx, bz), new THREE.MeshBasicMaterial({ color: 0x021a0c, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+      plane.rotation.x = -Math.PI / 2; plane.position.y = -span * 0.001; g.add(plane);
+      const pts = [], step = 10 / kmm;                                  // a line every 10 mm
+      for (let x = -bx / 2 + step; x < bx / 2 - 1e-6; x += step) pts.push(x, 0, -bz / 2, x, 0, bz / 2);
+      for (let z = -bz / 2 + step; z < bz / 2 - 1e-6; z += step) pts.push(-bx / 2, 0, z, bx / 2, 0, z);
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const lines = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x14994a, transparent: true, opacity: 0.5, depthWrite: false })); lines.position.y = -span * 0.0005; g.add(lines);
+      const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(bx, by, bz)), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false })); box.position.y = by / 2; box.name = 'shrinkBedBox'; g.add(box);
+      const c = document.createElement('canvas'); c.width = 512; c.height = 64; const cx = c.getContext('2d');
+      cx.font = 'bold 30px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = fit && !fit.fits ? '#ff8a8a' : '#7dff9d';
+      cx.fillText(`${bed.name} · ${fmt1(bed.x)} × ${fmt1(bed.z)} × ${fmt1(bed.y)} mm`, 256, 34);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+      sp.scale.set(bx * 0.8, bx * 0.1, 1); sp.position.set(0, 0, bz / 2 + bx * 0.06); sp.renderOrder = 10; g.add(sp);
+    } else {
     const grid = new THREE.GridHelper(half * 2, n, 0x39ff7a, 0x14994a);
     grid.material.transparent = true; grid.material.opacity = 0.55; grid.material.depthWrite = false;
     grid.position.y = -span * 0.0005; g.add(grid);
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.MeshBasicMaterial({ color: 0x021a0c, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
     plane.rotation.x = -Math.PI / 2; plane.position.y = -span * 0.001; g.add(plane);
+    }
     const len = span * 0.7, head = len * 0.16;
     const axes = new THREE.Group(); axes.name = 'shrinkAxes'; axes.position.copy(mid); g.add(axes);      // the X/Y/Z arrows start at the middle of the whole model (v2.163)
     const label = (txt, col, pos) => {
@@ -2621,7 +2708,7 @@
       label(t, css, dir.clone().multiplyScalar(len + head * 1.1));
     });
     v.scene.add(g);
-    v.scene.children.forEach(o => { if (o.isGridHelper && o.parent === v.scene) { o.userData._shrinkHidden = true; o.visible = false; } });
+    v.scene.children.forEach(o => { if (o.isGridHelper && o.parent === v.scene) { o.userData._shrinkHidden = true; o.visible = false; } });    bedUpdateNote();
   }
   window.__shrinkBedGuide = { show: showBedGuide, remove: removeBedGuide };
   window.__shrinkCentre = () => centreOnBed();
@@ -3018,6 +3105,18 @@
       ['v2Height', 'v2HeightRange'].forEach(id => $(id)?.addEventListener('input', () => rb.classList.add('glow')));
       window.addEventListener('shrink:model-opened', () => rb.classList.remove('glow'));
       sizeBox.appendChild(rb); }
+    { // v2.415: printer bed + MAX SIZE
+      const box = document.createElement('div'); box.className = 'v2-bed-box';
+      box.innerHTML = `<label class="v2-bed-pick"><span>Printer bed</span><select id="v2BedSel">${BEDS.map(b => `<option value="${b.id}">${b.label}</option>`).join('')}</select></label>
+        <div id="v2BedCustom" class="v2-bed-custom" hidden><label>X<input id="v2BedCX" type="number" min="1" step="0.1"></label><label>Z (depth)<input id="v2BedCZ" type="number" min="1" step="0.1"></label><label>Y (height)<input id="v2BedCY" type="number" min="1" step="0.1"></label><em>mm</em></div>
+        <button type="button" id="v2MaxSizeBtn" class="v2-resize-btn v2-max-btn" title="Make the model the biggest size that fits on the printer bed (width, depth and height)." disabled>MAX SIZE</button>
+        <p id="v2BedNote" class="v2-bed-note" aria-live="polite"></p>`;
+      sizeBox.appendChild(box);
+      const sel = box.querySelector('#v2BedSel'); sel.value = bedState.id;
+      sel.addEventListener('change', () => chooseBed(sel.value));
+      [['v2BedCX', 'cx'], ['v2BedCZ', 'cz'], ['v2BedCY', 'cy']].forEach(([id, k]) => { const el = box.querySelector('#' + id); el.value = String(bedState[k]); el.addEventListener('input', () => { const v = Number(el.value); if (v > 0) { bedState[k] = v; saveBed(); bedNoteLast = ''; bedUpdate(); } }); });
+      box.querySelector('#v2MaxSizeBtn').addEventListener('click', () => { const r = maxSize(); const n = $('v2BedNote'); if (n && !r.ok) n.textContent = r.text; app()?.setStatus?.(r.text, !r.ok); bedUpdate(); $('v2ResizeBtn')?.classList.remove('glow'); });
+      setTimeout(bedUpdate, 0); }
     const detail = $('v2Detail')?.closest('label'); const detailBox = document.createElement('div'); detailBox.className = 'v2-main-detail'; { const pick = setup?.querySelector('.v2-printer-pick') || dashboard.querySelector('.v2-printer-pick'); if (pick) detailBox.appendChild(pick); }   /* v2.261: the printer dropdown (resin 16K/8K/4K, FDM, custom) sits above Detail kept again; it had been swept into the hidden legacy block */
     if (detail) detailBox.appendChild(detail);
     const actions = document.createElement('div'); actions.className = 'v2-main-actions';

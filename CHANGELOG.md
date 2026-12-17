@@ -1,5 +1,9 @@
 # CHANGELOG — SHRINK 3D
 
+## v2.415
+- The green build plate in the viewer is now your printer's real bed (default Elegoo Mars 5 Ultra, 153.36 × 77.76 × 165 mm; also Mars 5, Mars 4 Ultra, a Custom size, or plain grid): a 10 mm grid, the full build height as an outline, and a label. The outline turns red when the model does not fit, and a note under the menu says "Fits…" or which sides are too big. Choose it under ADVANCED, "Printer bed" (remembered in this browser).
+- New MAX SIZE button (ADVANCED, under RESIZE): sets the biggest size that fits the bed in width, depth and height (turns the model a quarter about Y first when that allows a bigger size; rounds down to 0.1 mm).
+
 ## v2.414
 - Wheel splitter (Game mode): small stray pieces of the car body that were cut out with a wheel (arch lining, paint just inside the tyre circle) now go back to the body. A wheel keeps its main piece(s); pieces under 15% of the biggest are returned. Whole separate shells (a hub) are never touched.
 - New "Wheel circle" slider in Car wheels > Adjust (80-110%, default 100% = as before). Tim's Ford Anglia test at 95% is now a setting.
