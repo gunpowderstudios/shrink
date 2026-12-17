@@ -39,12 +39,12 @@ function w_mark(page) { page.w.__shrinkMarkApplied('shrunk'); }
 }
 
 /* v2.385: the AUTO-SHRINK Hollow tick box is gone (the HOLLOW IT card replaces it) */
-{ const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/' }); await wait(300);
+{ const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/?hollow=1' }); await wait(300);
   ok(!page.$('v2AutoHollow'), 'HU10 there is no Hollow tick box any more');
 }
 
 /* v2.305: letting go of the wall slider on a hollow model rebuilds it by itself and keeps the cut-away where it was */
-{ const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/' }); const w = page.w; await wait(300);
+{ const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/?hollow=1' }); const w = page.w; await wait(300);
   w.__shrinkMarkApplied('shrunk'); await wait(50);
   page.$('v2HollowWall').value = '2'; page.$('v2HollowBtn').click();
   await waitFor(() => /Hollowed/.test(page.$('v2HollowResult').textContent), 110000);
@@ -58,7 +58,7 @@ function w_mark(page) { page.w.__shrinkMarkApplied('shrunk'); }
 }
 
 /* v2.306: the drain hole size is adjustable and rebuilds the hollow model when released */
-{ const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/' }); const w = page.w; await wait(300);
+{ const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/?hollow=1' }); const w = page.w; await wait(300);
   w.__shrinkMarkApplied('shrunk'); await wait(50);
   page.$('v2HollowBtn').click();
   await waitFor(() => /about 3 mm wide/.test(page.$('v2HollowResult').textContent), 110000);
@@ -67,7 +67,7 @@ function w_mark(page) { page.w.__shrinkMarkApplied('shrunk'); }
   await waitFor(() => page.$('v2HollowResult').textContent !== prev && /Hollowed/.test(page.$('v2HollowResult').textContent), 110000);
   ok(/about 5 mm wide/.test(page.$('v2HollowResult').textContent), 'HU13 a 5 mm hole size rebuilds with 5 mm holes: ' + page.$('v2HollowResult').textContent.slice(0, 200));
 }
-{ const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/' }); await wait(300);
+{ const page = await makePage({ model: models.single(), heightMm: 40, url: 'https://example.test/?hollow=1' }); await wait(300);
   const h = page.$('v2Height'), st = page.$('v2SideStack');
   ok(!!h && !!h.closest('.v2-main-size'), 'HU14 the Finished height box is back in the ADVANCED size card (v2.383)');
   ok(!!page.$('v2ResizeBtn')?.closest('.v2-main-size'), 'HU15 RESIZE is back in ADVANCED (v2.382)');

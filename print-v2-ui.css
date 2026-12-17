@@ -1028,3 +1028,6 @@ body.v2-editing .v2-main-card > .v2-main-controls,body.v2-editing .v2-main-card 
 .v2-bed-custom label{display:grid;gap:2px;flex:1}.v2-bed-custom input{width:100%;min-width:0;padding:5px;border-radius:6px;border:1px solid #3a4a60;background:#111a27;color:#e8eef6}
 .v2-max-btn{margin-top:0}.v2-max-btn:disabled{opacity:.45;cursor:default}
 .v2-bed-note{margin:0;font-size:12px;line-height:1.35;color:#aebbd0}.v2-bed-note[data-state=fits]{color:#7dff9d}.v2-bed-note[data-state=big]{color:#ff9a9a}
+
+/* v2.416: HOLLOW IT is off unless ?hollow=1 */
+html[data-hollow=off] .v2-auto-hollow,html[data-hollow=off] #v2HollowSlide,html[data-hollow=off] #v2HollowCard{display:none!important}
